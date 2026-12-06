@@ -5,6 +5,7 @@
  */
 
 import assert from 'node:assert/strict';
+import { execSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -103,7 +104,22 @@ function scanSecretsAndPii() {
     }
   }
   walk(ROOT);
-  return { hitCount: hits.length, hits, pass: hits.length === 0 };
+
+  let gitHistoryScanned = false;
+  try {
+    const gitDiff = execSync('git log -p --all', { cwd: ROOT, encoding: 'utf8', maxBuffer: 20 * 1024 * 1024 });
+    gitHistoryScanned = true;
+    for (const p of patterns) {
+      const m = gitDiff.match(p.re);
+      if (m) {
+        hits.push({ file: 'git-history', pattern: p.name, count: m.length });
+      }
+    }
+  } catch {
+    // ignore if git is unavailable
+  }
+
+  return { hitCount: hits.length, hits, gitHistoryScanned, pass: hits.length === 0 };
 }
 
 async function measureContrastAndA11y(page) {
@@ -231,6 +247,53 @@ async function main() {
 
     await page.goto('http://127.0.0.1:4184/');
     await page.waitForFunction(() => document.documentElement.dataset.ready === '1');
+
+    // 실제 2일 기록 보존 및 전일 대비 재계산 검증 (T04-C22, C23, C24)
+    const liveTwoDayCheck = await (async () => {
+      const snap = await page.evaluate(() => window.__T04_APP__.getLiveSnapshot());
+      const rows = snap.preserved.daily_readings || [];
+      const tabResults = [];
+      for (let i = 0; i < rows.length; i++) {
+        await page.click(`[data-triplet-tab="day-${i}"]`);
+        const tabCheck = await page.evaluate((idx) => {
+          const statusText = document.querySelector('.triplet-status-bar')?.textContent || '';
+          const rawJson = JSON.parse(document.querySelector('[data-testid="triplet-raw"]')?.textContent || '{}');
+          const storedJson = JSON.parse(document.querySelector('[data-testid="triplet-stored"]')?.textContent || '{}');
+          const displayText = document.querySelector('[data-testid="triplet-displayed"]')?.textContent || '';
+          return {
+            idx,
+            statusPass: statusText.includes('3자 일치 검증 PASS'),
+            rawValue: rawJson.current?.temperature_2m,
+            storedValue: storedJson.normalized_value,
+            storedUnit: storedJson.unit,
+            storedSourceUrl: storedJson.source_url,
+            storedSourceTime: storedJson.source_time,
+            storedDate: storedJson.record_date,
+            displayContainsValue: displayText.includes(`${storedJson.normalized_value} ${storedJson.unit}`),
+            displayContainsUrl: displayText.includes(storedJson.source_url)
+          };
+        }, i);
+        tabResults.push(tabCheck);
+      }
+      const deltaBarText = await page.textContent('[data-testid="live-delta-text"]');
+      const expectedSigned =
+        rows.length === 2
+          ? Math.round((rows[1].normalized_value - rows[0].normalized_value) * 1000) / 1000
+          : null;
+      const expectedDeltaStr =
+        expectedSigned !== null ? `${expectedSigned > 0 ? '+' : ''}${expectedSigned} ${rows[1].unit}` : null;
+      return {
+        rowCount: rows.length,
+        distinctDates: rows.length === 2 && rows[0].record_date !== rows[1].record_date,
+        dates: rows.map((r) => r.record_date),
+        values: rows.map((r) => r.normalized_value),
+        expectedSigned,
+        expectedDeltaStr,
+        deltaBarText,
+        deltaMatched: expectedDeltaStr !== null && deltaBarText.includes(expectedDeltaStr),
+        tabResults
+      };
+    })();
 
     const layout1366 = await page.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth,
@@ -379,6 +442,17 @@ async function main() {
     // 단언 검사
     assert.equal(assetCheck.pass, true, '고정 자산 17개 SHA-256 일치 필수');
     assert.equal(securityCheck.pass, true, '비밀키/PII 0건 필수');
+    assert.equal(securityCheck.gitHistoryScanned, true, 'Git 커밋 히스토리 스캔 필수');
+    assert.equal(liveTwoDayCheck.rowCount, 2, 'T04-C22: 서로 다른 KST 날짜 2건 보존 필수');
+    assert.equal(liveTwoDayCheck.distinctDates, true, 'T04-C22: 두 기록 날짜 상이 필수');
+    assert.equal(liveTwoDayCheck.deltaMatched, true, 'T04-C24: 전일 대비 재계산 일치 필수');
+    for (const t of liveTwoDayCheck.tabResults) {
+      assert.equal(t.statusPass, true);
+      assert.equal(t.rawValue, t.storedValue);
+      assert.equal(t.displayContainsValue, true);
+      assert.equal(t.displayContainsUrl, true);
+    }
+    assert.equal(liveCheck.preservedCountAfterLiveFetch, 2, '실시간 조회 후에도 보존 기록 2건 고정 유지 필수');
     assert.equal(layout1366.horizontalOverflow, false, '1366x768 가로 오버플로 0건');
     assert.equal(layout1920.horizontalOverflow, false, '1920x1080 가로 오버플로 0건');
     assert.equal(a11y1366.skippedHeadings, 0, '건너뛴 헤딩 0건');
@@ -416,6 +490,7 @@ async function main() {
       timestamp: new Date().toISOString(),
       assetCheck,
       securityCheck,
+      liveTwoDayCheck,
       layout1366,
       layout1920,
       a11y1366,
@@ -441,7 +516,7 @@ async function main() {
 
     fs.writeFileSync(path.join(OUT_DIR, 'qa-report.json'), JSON.stringify(report, null, 2), 'utf8');
     console.log(JSON.stringify(report, null, 2));
-    console.log('\nALL T04 DAY-1 HEADLESS CHROMIUM QA CHECKS PASSED!');
+    console.log('\nALL T04 FULL 2-DAY HEADLESS CHROMIUM QA CHECKS PASSED!');
   } finally {
     await browser.close();
     await new Promise((r) => server.close(r));

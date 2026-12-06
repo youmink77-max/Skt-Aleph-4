@@ -2,7 +2,7 @@
   "schema_version": "t04-live-daily-records-v1",
   "signal_id": "seoul-temperature-2m",
   "record_timezone": "Asia/Seoul",
-  "updated_at": "2026-12-06T10:53:34.484Z",
+  "updated_at": "2026-12-06T22:40:08.613Z",
   "daily_readings": [
     {
       "record_id": "live-seoul-temperature-2m-2026-12-06",
@@ -54,17 +54,68 @@
           "wind_speed_10m": 11.5
         }
       }
+    },
+    {
+      "record_id": "live-seoul-temperature-2m-2026-12-07",
+      "signal_id": "seoul-temperature-2m",
+      "record_date": "2026-12-07",
+      "normalized_value": 9.6,
+      "unit": "°C",
+      "first_fetched_at": "2026-12-06T22:40:08.613Z",
+      "last_fetched_at": "2026-12-06T22:40:08.613Z",
+      "reading": {
+        "signal_id": "seoul-temperature-2m",
+        "normalized_value": 9.6,
+        "unit": "°C",
+        "source_name": "Open-Meteo 서울 기상 API",
+        "source_url": "https://api.open-meteo.com/v1/forecast?latitude=37.5665&longitude=126.978&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&timezone=Asia%2FSeoul",
+        "source_time": "2026-12-07T07:30:00+09:00",
+        "fetched_at": "2026-12-06T22:40:08.613Z",
+        "record_timezone": "Asia/Seoul",
+        "record_date": "2026-12-07"
+      },
+      "weather_meta": {
+        "weather_code": 51,
+        "relative_humidity_2m": 91,
+        "wind_speed_10m": 10.5,
+        "interval": 900
+      },
+      "raw_response": {
+        "latitude": 37.55,
+        "longitude": 127,
+        "generationtime_ms": 0.056624412536621094,
+        "utc_offset_seconds": 32400,
+        "timezone": "Asia/Seoul",
+        "timezone_abbreviation": "GMT+9",
+        "elevation": 34,
+        "current_units": {
+          "time": "iso8601",
+          "interval": "seconds",
+          "temperature_2m": "°C",
+          "relative_humidity_2m": "%",
+          "weather_code": "wmo code",
+          "wind_speed_10m": "km/h"
+        },
+        "current": {
+          "time": "2026-12-07T07:30",
+          "interval": 900,
+          "temperature_2m": 9.6,
+          "relative_humidity_2m": 91,
+          "weather_code": 51,
+          "wind_speed_10m": 10.5
+        }
+      }
     }
   ],
   "comparison": {
-    "state": "insufficient",
-    "direction": null,
-    "magnitude": null,
-    "signed_delta": null,
-    "unit": null,
-    "previous_date": null,
-    "current_date": "2026-12-06",
-    "previous_value": null,
-    "current_value": 10.5
+    "state": "comparable",
+    "direction": "decrease",
+    "magnitude": 0.9,
+    "signed_delta": -0.9,
+    "unit": "°C",
+    "previous_date": "2026-12-06",
+    "current_date": "2026-12-07",
+    "previous_value": 10.5,
+    "current_value": 9.6
   }
 }
