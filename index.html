@@ -21,10 +21,21 @@
     <div class="page-shell">
       <header class="pixel-surface top-header">
         <div class="brand-group">
-          <div id="header-mascot-slot" class="mascot-slot" aria-hidden="true"></div>
+          <button
+            type="button"
+            id="btn-mascot-action"
+            class="mascot-slot-btn"
+            aria-label="도트 수달 마스코트 상태 대사 보기"
+            title="클릭하여 도트 관측 요원 상태 확인"
+          >
+            <span id="header-mascot-slot" aria-hidden="true"></span>
+          </button>
           <div class="brand-text">
             <div class="brand-top-row">
               <span class="pixel-badge">T04 · SEOUL PIXEL INFO BOARD</span>
+              <span class="pixel-signal-dots" aria-hidden="true">
+                <i class="p-dot is-blue"></i><i class="p-dot is-gold"></i><i class="p-dot is-green"></i>
+              </span>
               <span id="header-mascot-bubble" class="mascot-bubble">실시간 관측 준비 중...</span>
             </div>
             <h1>서울 도트 기상판 — 오늘의 진짜 정보판</h1>
@@ -33,6 +44,7 @@
 
         <nav class="header-actions" aria-label="빠른 이동 및 접근성 제어">
           <a href="#triplet-comparison-root" class="btn-pixel-outline">원자료 3자 대조 ↓</a>
+          <a href="#asset-hash-section" class="btn-pixel-outline">고정 자산 해시 ↓</a>
           <button
             type="button"
             id="btn-toggle-motion"
@@ -54,6 +66,12 @@
           id="triplet-comparison-root"
           class="pixel-surface board-card"
           aria-label="원자료와 저장값, 화면 표시값 대조"
+        ></section>
+
+        <section
+          id="asset-hash-section"
+          class="pixel-surface board-card"
+          aria-label="고정 자산 SHA-256 무결성 검증"
         ></section>
       </main>
 

@@ -251,6 +251,28 @@ async function main() {
     const afterMotion = await page.getAttribute('#btn-toggle-motion', 'aria-pressed');
     await page.click('#btn-toggle-motion');
 
+    // 도트 온도계, 마스코트 클릭 상호작용, 3자 대조 JSON 줄바꿈 확인
+    const hasThermometer = await page.evaluate(() => Boolean(document.querySelector('#live-board-root .pixel-thermometer-svg')));
+    const mascotBefore = await page.textContent('#header-mascot-bubble');
+    await page.click('#btn-mascot-action');
+    const mascotAfter = await page.textContent('#header-mascot-bubble');
+    const jsonNoClip = await page.evaluate(() => {
+      const pres = [...document.querySelectorAll('.json-pre')];
+      return pres.length > 0 && pres.every((el) => el.scrollWidth <= el.clientWidth + 1);
+    });
+
+    // 브라우저 Web Crypto API 17개 파일 SHA-256 실시간 검증
+    await page.click('#btn-verify-hashes');
+    await page.waitForSelector('[data-testid="hash-verify-badge"]');
+    const hashPanelCheck = await page.evaluate(() => {
+      const badge = document.querySelector('[data-testid="hash-verify-badge"]')?.textContent || '';
+      const rowCount = document.querySelectorAll('[data-testid="asset-hash-table"] tbody tr').length;
+      const passRows = [...document.querySelectorAll('[data-testid="asset-hash-table"] tbody tr td:last-child')]
+        .filter((td) => td.textContent.trim() === 'PASS').length;
+      return { badge, rowCount, passRows, allMatch: rowCount === 17 && passRows === 17 };
+    });
+    await page.click('#btn-verify-hashes');
+
     // Tab 키 이동 확인
     await page.keyboard.press('Tab');
     const firstFocusedTag = await page.evaluate(() => document.activeElement?.className || document.activeElement?.tagName);
@@ -363,6 +385,10 @@ async function main() {
     assert.ok(a11y1366.minRatio >= 4.5, `명도 대비 4.5:1 이상 필수 (실측 ${a11y1366.minRatio})`);
     assert.equal(beforeMotion, 'false');
     assert.equal(afterMotion, 'true');
+    assert.equal(hasThermometer, true, '도트 온도계 SVG 렌더링 필수');
+    assert.notEqual(mascotBefore, mascotAfter, '도트 수달 클릭 시 대사 전환 필수');
+    assert.equal(jsonNoClip, true, '3자 대조 JSON 가로 잘림 0건 필수');
+    assert.equal(hashPanelCheck.allMatch, true, '브라우저 Web Crypto SHA-256 17/17 일치 필수');
     assert.equal(liveCheck.tripletMatch, true, '실시간 원자료=저장값=화면값 일치');
     assert.equal(replaySuccess.rowCount, 2);
     assert.equal(replaySuccess.delta, 15);
@@ -394,6 +420,11 @@ async function main() {
       layout1920,
       a11y1366,
       firstFocusedTag,
+      hasThermometer,
+      mascotBefore,
+      mascotAfter,
+      jsonNoClip,
+      hashPanelCheck,
       liveCheck,
       replaySuccess,
       hasNullLabel,

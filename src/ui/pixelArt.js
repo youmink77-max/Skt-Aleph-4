@@ -535,3 +535,54 @@ export function renderComparisonChartSvg(records) {
 
   return `<svg viewBox="0 0 ${width} ${height}" shape-rendering="crispEdges" class="pixel-chart-svg" role="img" aria-label="실제 2일 기록 도트 비교 차트"><title>실제 KST 2일 기록 도트 스텝 비교 차트</title><line x1="12" y1="60" x2="208" y2="60" stroke="#0f172a" stroke-width="2"/>${slots.join('')}</svg>`;
 }
+
+/**
+ * 5. 기온 값(°C)에 따라 수은 높이와 색상이 동적으로 변하는 16x32 도트 온도계 SVG를 생성합니다.
+ * @param {number | null | undefined} tempC
+ */
+export function renderThermometerSvg(tempC) {
+  const numeric = typeof tempC === 'number' && Number.isFinite(tempC) ? tempC : null;
+  let fillColor = '#0284c7'; // 5~15°C 온화
+  if (numeric !== null) {
+    if (numeric < 5) fillColor = '#2563eb';
+    else if (numeric > 25) fillColor = '#dc2626';
+    else if (numeric > 15) fillColor = '#d97706';
+  }
+
+  // -10°C ~ 35°C 구간을 튜브 내부(y=4..20) 높이에 매핑
+  const clamped = numeric === null ? 10 : Math.max(-10, Math.min(35, numeric));
+  const ratio = (clamped + 10) / 45;
+  const fillPixels = Math.max(2, Math.round(ratio * 16));
+  const fillTop = 21 - fillPixels;
+
+  const rects = [
+    // 상단 둥근 캡
+    '<rect x="6" y="2" width="4" height="1" fill="#0f172a"/>',
+    '<rect x="5" y="3" width="1" height="19" fill="#0f172a"/>',
+    '<rect x="10" y="3" width="1" height="19" fill="#0f172a"/>',
+    // 유리관 내부 배경
+    '<rect x="6" y="3" width="4" height="19" fill="#ffffff"/>',
+    // 눈금 표시 (우측 바깥)
+    '<rect x="12" y="6" width="2" height="1" fill="#334155"/>',
+    '<rect x="12" y="11" width="2" height="1" fill="#334155"/>',
+    '<rect x="12" y="16" width="2" height="1" fill="#334155"/>',
+    // 하단 구형 벌브 테두리
+    '<rect x="4" y="21" width="1" height="2" fill="#0f172a"/>',
+    '<rect x="11" y="21" width="1" height="2" fill="#0f172a"/>',
+    '<rect x="3" y="23" width="1" height="5" fill="#0f172a"/>',
+    '<rect x="12" y="23" width="1" height="5" fill="#0f172a"/>',
+    '<rect x="4" y="28" width="1" height="1" fill="#0f172a"/>',
+    '<rect x="11" y="28" width="1" height="1" fill="#0f172a"/>',
+    '<rect x="5" y="29" width="6" height="1" fill="#0f172a"/>',
+    // 수은 기둥 & 벌브 채움
+    `<rect x="6" y="${fillTop}" width="4" height="${22 - fillTop}" fill="${fillColor}"/>`,
+    `<rect x="5" y="22" width="6" height="6" fill="${fillColor}"/>`,
+    `<rect x="4" y="23" width="8" height="4" fill="${fillColor}"/>`,
+    // 하이라이트 픽셀
+    '<rect x="5" y="23" width="2" height="2" fill="#ffffff" opacity="0.6"/>',
+    '<rect x="6" y="4" width="1" height="16" fill="#cbd5e1" opacity="0.5"/>'
+  ];
+
+  const label = numeric !== null ? `도트 온도계: ${numeric}°C` : '도트 온도계: 대기 중';
+  return `<svg viewBox="0 0 16 32" shape-rendering="crispEdges" class="pixel-thermometer-svg" role="img" aria-label="${escapeAttr(label)}"><title>${escapeAttr(label)}</title>${rects.join('')}</svg>`;
+}

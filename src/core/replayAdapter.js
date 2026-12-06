@@ -116,3 +116,57 @@ export function createReplayController(fixturesById) {
     getSnapshot
   };
 }
+
+/**
+ * Web Crypto API(crypto.subtle.digest)로 고정 자산 17개 파일의 바이트 크기와 SHA-256 해시를 검증합니다.
+ * @param {any} assetManifest
+ * @param {string} [basePath='./assets/t04-public-v1']
+ * @param {typeof fetch} [fetchImpl=globalThis.fetch]
+ */
+export async function verifyAssetHashesInBrowser(
+  assetManifest,
+  basePath = './assets/t04-public-v1',
+  fetchImpl = globalThis.fetch
+) {
+  const files = assetManifest?.files || [];
+  const items = await Promise.all(
+    files.map(async (entry) => {
+      const res = await fetchImpl(`${basePath}/${entry.path}`, { cache: 'no-store' });
+      if (!res.ok) {
+        return {
+          path: entry.path,
+          expectedBytes: entry.bytes,
+          actualBytes: 0,
+          expectedSha256: entry.sha256,
+          actualSha256: 'FETCH_ERROR',
+          match: false
+        };
+      }
+      const buf = await res.arrayBuffer();
+      let actualSha256 = 'UNSUPPORTED';
+      if (globalThis.crypto?.subtle) {
+        const digest = await globalThis.crypto.subtle.digest('SHA-256', buf);
+        actualSha256 = Array.from(new Uint8Array(digest))
+          .map((b) => b.toString(16).padStart(2, '0'))
+          .join('');
+      }
+      const match = buf.byteLength === entry.bytes && actualSha256 === entry.sha256;
+      return {
+        path: entry.path,
+        expectedBytes: entry.bytes,
+        actualBytes: buf.byteLength,
+        expectedSha256: entry.sha256,
+        actualSha256,
+        match
+      };
+    })
+  );
+
+  const matched = items.filter((item) => item.match).length;
+  return {
+    total: items.length,
+    matched,
+    allMatch: items.length > 0 && matched === items.length,
+    items
+  };
+}

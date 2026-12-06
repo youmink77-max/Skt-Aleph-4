@@ -6,7 +6,8 @@ import { fetchLiveOpenMeteo } from './core/liveAdapter.js';
 import {
   createReplayController,
   loadPublicAssets,
-  REPLAY_SEQUENCES
+  REPLAY_SEQUENCES,
+  verifyAssetHashesInBrowser
 } from './core/replayAdapter.js';
 import {
   createLiveSessionStore,
@@ -16,12 +17,14 @@ import {
 } from './core/storage.js';
 import { renderLiveBoard, renderTripletComparison } from './ui/liveBoard.js';
 import { renderOtterMascotSvg } from './ui/pixelArt.js';
-import { renderReplayPanel } from './ui/replayPanel.js';
+import { renderAssetHashPanel, renderReplayPanel } from './ui/replayPanel.js';
 
 async function boot() {
   const liveContainer = document.getElementById('live-board-root');
   const replayContainer = document.getElementById('replay-panel-root');
   const tripletContainer = document.getElementById('triplet-comparison-root');
+  const assetHashContainer = document.getElementById('asset-hash-section');
+  const mascotBtn = document.getElementById('btn-mascot-action');
   const mascotSlot = document.getElementById('header-mascot-slot');
   const mascotBubble = document.getElementById('header-mascot-bubble');
   const liveRegion = document.getElementById('a11y-live-region');
@@ -62,8 +65,37 @@ async function boot() {
   const rows = preservedStore.daily_readings || [];
   if (rows.length >= 2) activeTripletTab = 'day-1';
 
+  let mascotMsgIdx = 0;
+  let hashPanelState = {
+    expanded: false,
+    loading: false,
+    result: null,
+    packageId: assetMeta.packageId,
+    fileCount: assetMeta.fileCount
+  };
+
   const announce = (msg) => {
     if (liveRegion) liveRegion.textContent = msg;
+  };
+
+  const buildMascotMessage = (liveSnap, replaySnap) => {
+    const anyStale =
+      liveSnap.state.status?.freshness === 'stale' ||
+      replaySnap.state.status?.freshness === 'stale';
+    if (anyStale && mascotMsgIdx === 0) {
+      return '오래된 값 유지 중 · 재시도 필요';
+    }
+    const reading = liveSnap.state.current_reading;
+    const msgs = [
+      anyStale
+        ? '장애 감지! 마지막 정상값은 안전하게 지켰어요.'
+        : reading
+          ? `서울 현재 ${reading.normalized_value}${reading.unit} · 무키 HTTPS 관측!`
+          : '실시간 관측 정상 수신!',
+      `보존된 실제 KST 일별 기록: ${liveSnap.preserved.daily_readings.length} / 2건`,
+      `고정 자산 ${assetMeta.fileCount}종 SHA-256 무결성 검증 지원 중!`
+    ];
+    return msgs[mascotMsgIdx % msgs.length];
   };
 
   const renderAll = () => {
@@ -73,6 +105,9 @@ async function boot() {
     renderLiveBoard(liveContainer, liveSnap, { isFetching });
     renderReplayPanel(replayContainer, replaySnap, assetMeta);
     renderTripletComparison(tripletContainer, liveSnap, activeTripletTab);
+    if (assetHashContainer) {
+      renderAssetHashPanel(assetHashContainer, hashPanelState);
+    }
 
     const anyStale =
       liveSnap.state.status?.freshness === 'stale' ||
@@ -81,11 +116,39 @@ async function boot() {
       mascotSlot.innerHTML = renderOtterMascotSvg(anyStale ? 'stale' : 'fresh');
     }
     if (mascotBubble) {
-      mascotBubble.textContent = anyStale
-        ? '오래된 값 유지 중 · 재시도 필요'
-        : '실시간 관측 정상 수신!';
+      mascotBubble.textContent = buildMascotMessage(liveSnap, replaySnap);
     }
   };
+
+  mascotBtn?.addEventListener('click', () => {
+    mascotMsgIdx += 1;
+    if (!prefs.reduceMotion) {
+      mascotBtn.classList.remove('is-acting');
+      void mascotBtn.offsetWidth;
+      mascotBtn.classList.add('is-acting');
+    }
+    const text = buildMascotMessage(liveStore.getSnapshot(), replayCtrl.getSnapshot());
+    if (mascotBubble) mascotBubble.textContent = text;
+    announce(text);
+  });
+
+  assetHashContainer?.addEventListener('click', async (event) => {
+    const btn = event.target.closest('#btn-verify-hashes');
+    if (!btn) return;
+    if (hashPanelState.expanded) {
+      hashPanelState = { ...hashPanelState, expanded: false };
+      renderAssetHashPanel(assetHashContainer, hashPanelState);
+      return;
+    }
+    hashPanelState = { ...hashPanelState, expanded: true, loading: !hashPanelState.result };
+    renderAssetHashPanel(assetHashContainer, hashPanelState);
+    if (!hashPanelState.result) {
+      const result = await verifyAssetHashesInBrowser(assets.assetManifest, './assets/t04-public-v1');
+      hashPanelState = { ...hashPanelState, loading: false, result };
+      renderAssetHashPanel(assetHashContainer, hashPanelState);
+      announce(`고정 자산 ${result.matched} / ${result.total}개 SHA-256 해시 일치 확인`);
+    }
+  });
 
   // 이벤트 위임 (Live 보드)
   liveContainer?.addEventListener('click', async (event) => {

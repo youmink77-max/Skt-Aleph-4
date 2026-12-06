@@ -121,14 +121,59 @@ body {
   min-width: 0;
 }
 
-.mascot-slot {
-  width: 46px;
-  height: 46px;
+.mascot-slot-btn {
+  width: 48px;
+  height: 48px;
+  padding: 0;
   flex-shrink: 0;
   display: grid;
   place-items: center;
   background: var(--bg-tint);
   border: 2px solid var(--border-pixel);
+  box-shadow: var(--shadow-btn);
+}
+
+.mascot-slot-btn:hover {
+  background: var(--bg-warm);
+}
+
+.mascot-slot-btn.is-acting .pixel-otter-svg {
+  animation: pixel-hop 0.36s steps(2, end) 2;
+}
+
+@keyframes pixel-hop {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+.pixel-signal-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.p-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border: 1px solid var(--border-pixel);
+}
+
+.p-dot.is-blue {
+  background: var(--ink-brand);
+}
+
+.p-dot.is-gold {
+  background: var(--accent-yellow);
+}
+
+.p-dot.is-green {
+  background: #10b981;
 }
 
 .pixel-otter-svg {
@@ -383,11 +428,25 @@ button,
   gap: 4px;
 }
 
+.weather-dot-pair {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+}
+
 .pixel-weather-svg {
   width: 60px;
   height: 60px;
   border: 2px solid var(--border-pixel);
   background: #dbeafe;
+}
+
+.pixel-thermometer-svg {
+  width: 28px;
+  height: 56px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-surface);
+  padding: 2px;
 }
 
 .weather-caption {
@@ -772,8 +831,21 @@ button,
   font-size: 11.5px;
   line-height: 1.4;
   color: var(--ink-primary);
+  white-space: pre-wrap;
+  word-break: break-all;
+  overflow-wrap: anywhere;
   overflow-x: auto;
   max-height: 220px;
+}
+
+.asset-desc {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--ink-secondary);
+}
+
+.asset-hash-body {
+  margin-top: 2px;
 }
 
 .display-audit-list {

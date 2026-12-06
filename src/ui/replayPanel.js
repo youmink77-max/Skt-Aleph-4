@@ -159,3 +159,86 @@ export function renderReplayPanel(container, snapshot, assetMeta) {
     </article>
   `;
 }
+
+/**
+ * 하단 고정 자산 SHA-256 무결성 검증 패널(Web Crypto API 실시간 검증)을 렌더링합니다.
+ * @param {HTMLElement} container
+ * @param {{
+ *   expanded: boolean,
+ *   loading: boolean,
+ *   result: Awaited<ReturnType<typeof import('../core/replayAdapter.js').verifyAssetHashesInBrowser>> | null,
+ *   packageId: string,
+ *   fileCount: number
+ * }} state
+ */
+export function renderAssetHashPanel(container, state) {
+  const { expanded, loading, result, packageId, fileCount } = state;
+
+  let badgeHtml = `<span class="status-pill is-neutral"><span>${escapeHtml(fileCount)}개 파일 · 클릭 시 브라우저 SHA-256 실시간 계산</span></span>`;
+  if (loading) {
+    badgeHtml = `<span class="status-pill is-neutral"><span>SHA-256 계산 중...</span></span>`;
+  } else if (result) {
+    badgeHtml = result.allMatch
+      ? `<span class="status-pill is-fresh" data-testid="hash-verify-badge">${renderStatusIconSvg('fresh')}<span>${escapeHtml(result.matched)} / ${escapeHtml(result.total)} SHA-256 일치 PASS</span></span>`
+      : `<span class="status-pill is-stale" data-testid="hash-verify-badge">${renderStatusIconSvg('schema_error')}<span>${escapeHtml(result.matched)} / ${escapeHtml(result.total)} 불일치</span></span>`;
+  }
+
+  let bodyHtml = '';
+  if (expanded) {
+    const rowsHtml = !result
+      ? `<tr><td colspan="4" class="empty-cell">검증 중입니다...</td></tr>`
+      : result.items
+          .map(
+            (item) => `
+          <tr>
+            <td><code class="mono-sm">${escapeHtml(item.path)}</code></td>
+            <td class="num-cell">${escapeHtml(item.actualBytes)} B</td>
+            <td><code class="mono-sm break-all">${escapeHtml(item.actualSha256)}</code></td>
+            <td class="nowrap-cell"><span class="status-pill ${item.match ? 'is-fresh' : 'is-stale'}">${item.match ? 'PASS' : 'FAIL'}</span></td>
+          </tr>
+        `
+          )
+          .join('');
+
+    bodyHtml = `
+      <div id="asset-hash-body" class="asset-hash-body">
+        <div class="table-wrap">
+          <table class="pixel-table" data-testid="asset-hash-table">
+            <thead>
+              <tr>
+                <th>고정 자산 경로</th>
+                <th>크기</th>
+                <th>브라우저 실측 SHA-256</th>
+                <th>판정</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  }
+
+  container.innerHTML = `
+    <div class="section-head">
+      <div class="section-title-wrap">
+        <span class="pixel-marker" aria-hidden="true"></span>
+        <h2>고정 자산 SHA-256 무결성 검증 (카드 3 첫 행동)</h2>
+      </div>
+      <div class="header-actions">
+        ${badgeHtml}
+        <button
+          type="button"
+          id="btn-verify-hashes"
+          class="btn-pixel-outline"
+          aria-expanded="${String(expanded)}"
+          aria-controls="asset-hash-body"
+        >
+          ${expanded ? 'SHA-256 검증표 닫기' : `${escapeHtml(fileCount)}개 파일 SHA-256 실시간 검증 펼치기`}
+        </button>
+      </div>
+    </div>
+    <p class="asset-desc">패키지 ID: <code>${escapeHtml(packageId)}</code> — ZIP 원본 17개 파일의 바이트 크기와 SHA-256 해시를 브라우저 <code>Web Crypto API</code>로 직접 대조합니다.</p>
+    ${bodyHtml}
+  `;
+}

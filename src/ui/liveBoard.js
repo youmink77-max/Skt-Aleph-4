@@ -7,6 +7,7 @@ import {
   classifyWeatherCode,
   renderComparisonChartSvg,
   renderStatusIconSvg,
+  renderThermometerSvg,
   renderWeatherSceneSvg
 } from './pixelArt.js';
 
@@ -99,7 +100,10 @@ export function renderLiveBoard(container, snapshot, { isFetching = false } = {}
 
       <div class="hero-metrics">
         <div class="weather-scene-box">
-          ${renderWeatherSceneSvg(weatherCode)}
+          <div class="weather-dot-pair">
+            ${renderWeatherSceneSvg(weatherCode)}
+            ${renderThermometerSvg(reading ? reading.normalized_value : null)}
+          </div>
           <span class="weather-caption">${escapeHtml(weatherInfo.label)}</span>
         </div>
 
