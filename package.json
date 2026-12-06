@@ -1,0 +1,12 @@
+{
+  "name": "skt-aleph-4",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "T04 오늘의 진짜 정보판 — 서울 도트 기상판 (Seoul Pixel Info Board)",
+  "scripts": {
+    "test": "node --test tests/engine.test.mjs",
+    "capture": "node scripts/capture-live-day.mjs",
+    "qa": "node qa/verify_t04.mjs"
+  }
+}

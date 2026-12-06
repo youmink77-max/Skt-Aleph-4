@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>서울 도트 기상판 · T04 오늘의 진짜 정보판</title>
+    <meta
+      name="description"
+      content="Open-Meteo 서울 실시간 기온을 조회·보존하고 5가지 외부 장애 폴백과 복구를 검증하는 무서버 도트 모니터링 대시보드"
+    />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' fill='%231d4ed8'/%3E%3Crect x='3' y='3' width='10' height='10' fill='%23ffffff'/%3E%3Crect x='5' y='5' width='6' height='6' fill='%23facc15'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="./styles/app.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">본문으로 건너뛰기</a>
+
+    <div class="page-shell">
+      <header class="pixel-surface top-header">
+        <div class="brand-group">
+          <div id="header-mascot-slot" class="mascot-slot" aria-hidden="true"></div>
+          <div class="brand-text">
+            <div class="brand-top-row">
+              <span class="pixel-badge">T04 · SEOUL PIXEL INFO BOARD</span>
+              <span id="header-mascot-bubble" class="mascot-bubble">실시간 관측 준비 중...</span>
+            </div>
+            <h1>서울 도트 기상판 — 오늘의 진짜 정보판</h1>
+          </div>
+        </div>
+
+        <nav class="header-actions" aria-label="빠른 이동 및 접근성 제어">
+          <a href="#triplet-comparison-root" class="btn-pixel-outline">원자료 3자 대조 ↓</a>
+          <button
+            type="button"
+            id="btn-toggle-motion"
+            class="btn-pixel-outline"
+            aria-pressed="false"
+          >
+            모션 줄이기: 꺼짐
+          </button>
+        </nav>
+      </header>
+
+      <main id="main-content" class="dashboard-main">
+        <div class="two-col-grid">
+          <section id="live-board-root" class="col-stack" aria-label="실시간 공개 데이터 보드"></section>
+          <aside id="replay-panel-root" class="col-stack" aria-label="합성 장애 재현 및 복구 콘솔"></aside>
+        </div>
+
+        <section
+          id="triplet-comparison-root"
+          class="pixel-surface board-card"
+          aria-label="원자료와 저장값, 화면 표시값 대조"
+        ></section>
+      </main>
+
+      <footer class="site-footer">
+        <span>무서버 정적 대시보드 · 비개인 공개 기상 원천(Open-Meteo) 사용 · 개인정보·비밀키 원문 0건</span>
+        <span>기준 시간대: Asia/Seoul (KST) · 고정 자산 v1.1.0 계약 준수</span>
+      </footer>
+    </div>
+
+    <div id="a11y-live-region" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
