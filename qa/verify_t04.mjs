@@ -295,15 +295,22 @@ async function main() {
       };
     })();
 
-    const layout1366 = await page.evaluate(() => ({
-      scrollWidth: document.documentElement.scrollWidth,
-      innerWidth: window.innerWidth,
-      horizontalOverflow: document.documentElement.scrollWidth > window.innerWidth,
-      liveValue: document.querySelector('[data-testid="live-value"]')?.textContent,
-      liveUnit: document.querySelector('[data-testid="live-unit"]')?.textContent,
-      liveTimezone: document.querySelector('[data-testid="live-timezone"]')?.textContent,
-      preservedCount: document.querySelector('[data-testid="preserved-count"]')?.textContent
-    }));
+    const layout1366 = await page.evaluate(() => {
+      const pubEl = document.querySelector('[data-testid="public-io-url"]');
+      const pubRect = pubEl ? pubEl.getBoundingClientRect() : null;
+      return {
+        scrollWidth: document.documentElement.scrollWidth,
+        innerWidth: window.innerWidth,
+        horizontalOverflow: document.documentElement.scrollWidth > window.innerWidth,
+        liveValue: document.querySelector('[data-testid="live-value"]')?.textContent,
+        liveUnit: document.querySelector('[data-testid="live-unit"]')?.textContent,
+        liveTimezone: document.querySelector('[data-testid="live-timezone"]')?.textContent,
+        preservedCount: document.querySelector('[data-testid="preserved-count"]')?.textContent,
+        publicIoUrlVisible: Boolean(pubRect && pubRect.width > 0 && pubRect.height > 0),
+        publicIoUrlText: pubEl?.textContent?.trim() || '',
+        publicIoUrlHref: pubEl?.getAttribute('href') || ''
+      };
+    });
     await page.screenshot({ path: path.join(SHOT_DIR, 'viewport-1366x768.png') });
 
     const a11y1366 = await measureContrastAndA11y(page);
@@ -454,6 +461,9 @@ async function main() {
     }
     assert.equal(liveCheck.preservedCountAfterLiveFetch, 2, '실시간 조회 후에도 보존 기록 2건 고정 유지 필수');
     assert.equal(layout1366.horizontalOverflow, false, '1366x768 가로 오버플로 0건');
+    assert.equal(layout1366.publicIoUrlVisible, true, '공개 .io URL 화면 노출 필수');
+    assert.equal(layout1366.publicIoUrlText, 'https://youmink77-max.github.io/Skt-Aleph-4/');
+    assert.equal(layout1366.publicIoUrlHref, 'https://youmink77-max.github.io/Skt-Aleph-4/');
     assert.equal(layout1920.horizontalOverflow, false, '1920x1080 가로 오버플로 0건');
     assert.equal(a11y1366.skippedHeadings, 0, '건너뛴 헤딩 0건');
     assert.ok(a11y1366.minRatio >= 4.5, `명도 대비 4.5:1 이상 필수 (실측 ${a11y1366.minRatio})`);
