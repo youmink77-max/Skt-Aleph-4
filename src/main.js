@@ -15,9 +15,15 @@ import {
   loadUiPreferences,
   saveUiPreferences
 } from './core/storage.js';
+import {
+  probeT02PublicStatus,
+  readT02LocalSave,
+  T02_STORAGE_KEY
+} from './core/t02Bridge.js';
 import { renderLiveBoard, renderTripletComparison } from './ui/liveBoard.js';
 import { classifyWeatherCode, renderOtterMascotSvg } from './ui/pixelArt.js';
 import { renderAssetHashPanel, renderReplayPanel } from './ui/replayPanel.js';
+import { renderT02BridgePanel } from './ui/t02BridgePanel.js';
 import { createWeatherBackdrop } from './ui/weatherBackdrop.js';
 
 async function boot() {
@@ -25,6 +31,10 @@ async function boot() {
   const replayContainer = document.getElementById('replay-panel-root');
   const tripletContainer = document.getElementById('triplet-comparison-root');
   const assetHashContainer = document.getElementById('asset-hash-section');
+  const t02Container = document.getElementById('view-t02-bridge');
+  const t04Panel = document.getElementById('view-t04-main');
+  const tabT04Btn = document.getElementById('tab-view-t04');
+  const tabT02Btn = document.getElementById('tab-view-t02');
   const mascotBtn = document.getElementById('btn-mascot-action');
   const mascotSlot = document.getElementById('header-mascot-slot');
   const mascotBubble = document.getElementById('header-mascot-bubble');
@@ -69,6 +79,9 @@ async function boot() {
   if (rows.length >= 2) activeTripletTab = 'day-1';
   let selectedViewKey = rows.length > 0 ? activeTripletTab : 'live-now';
   let weatherOverrideKey = null;
+  let activeDashboardView = 't04-main';
+  let t02SaveState = readT02LocalSave();
+  let t02ProbeState = { loading: false, result: null };
 
   let mascotMsgIdx = 0;
   let hashPanelState = {
@@ -133,6 +146,24 @@ async function boot() {
     renderTripletComparison(tripletContainer, liveSnap, activeTripletTab);
     if (assetHashContainer) {
       renderAssetHashPanel(assetHashContainer, hashPanelState);
+    }
+    if (t02Container) {
+      renderT02BridgePanel(t02Container, {
+        saveState: t02SaveState,
+        probeState: t02ProbeState
+      });
+    }
+
+    const isT02View = activeDashboardView === 't02-bridge';
+    if (t04Panel) t04Panel.hidden = isT02View;
+    if (t02Container) t02Container.hidden = !isT02View;
+    if (tabT04Btn) {
+      tabT04Btn.setAttribute('aria-selected', String(!isT02View));
+      tabT04Btn.classList.toggle('is-active', !isT02View);
+    }
+    if (tabT02Btn) {
+      tabT02Btn.setAttribute('aria-selected', String(isT02View));
+      tabT02Btn.classList.toggle('is-active', isT02View);
     }
 
     const anyStale =
@@ -284,6 +315,78 @@ async function boot() {
     }
   });
 
+  const switchDashboardView = (nextView) => {
+    const normalized = nextView === 't02-bridge' ? 't02-bridge' : 't04-main';
+    activeDashboardView = normalized;
+    if (normalized === 't02-bridge') {
+      t02SaveState = readT02LocalSave();
+    }
+    renderAll();
+    announce(
+      normalized === 't02-bridge'
+        ? '2번 과제 게임 데이터 연계 화면으로 전환했습니다.'
+        : 'T04 서울 도트 기상판 메인 화면으로 전환했습니다.'
+    );
+  };
+
+  [tabT04Btn, tabT02Btn].forEach((btn) => {
+    btn?.addEventListener('click', () => {
+      switchDashboardView(btn.dataset.view);
+    });
+    btn?.addEventListener('keydown', (event) => {
+      const tabs = [tabT04Btn, tabT02Btn].filter(Boolean);
+      const idx = tabs.indexOf(btn);
+      let nextIdx = -1;
+      if (event.key === 'ArrowRight' || event.key === 'End') {
+        nextIdx = event.key === 'End' ? tabs.length - 1 : (idx + 1) % tabs.length;
+      } else if (event.key === 'ArrowLeft' || event.key === 'Home') {
+        nextIdx = event.key === 'Home' ? 0 : (idx - 1 + tabs.length) % tabs.length;
+      }
+      if (nextIdx >= 0) {
+        event.preventDefault();
+        tabs[nextIdx].focus();
+        switchDashboardView(tabs[nextIdx].dataset.view);
+      }
+    });
+  });
+
+  document.querySelectorAll('.header-actions a[href^="#"]').forEach((anchor) => {
+    anchor.addEventListener('click', () => {
+      if (activeDashboardView !== 't04-main') {
+        switchDashboardView('t04-main');
+      }
+    });
+  });
+
+  t02Container?.addEventListener('click', async (event) => {
+    const refreshBtn = event.target.closest('#btn-t02-refresh');
+    if (refreshBtn) {
+      t02SaveState = readT02LocalSave();
+      renderAll();
+      announce(`2번 과제 브라우저 세이브를 다시 읽었습니다: ${t02SaveState.statusLabel}`);
+      return;
+    }
+
+    const probeBtn = event.target.closest('#btn-t02-probe');
+    if (probeBtn && !t02ProbeState.loading) {
+      t02ProbeState = { loading: true, result: t02ProbeState.result };
+      renderAll();
+      const result = await probeT02PublicStatus({ timeoutMs: 6000 });
+      t02ProbeState = { loading: false, result };
+      renderAll();
+      announce(`T02 공개 배포 상태 점검 결과: ${result.message}`);
+    }
+  });
+
+  window.addEventListener('storage', (event) => {
+    if (event.key === T02_STORAGE_KEY || event.key === null) {
+      t02SaveState = readT02LocalSave();
+      if (activeDashboardView === 't02-bridge') {
+        renderAll();
+      }
+    }
+  });
+
   renderAll();
   document.documentElement.dataset.ready = '1';
 
@@ -293,6 +396,8 @@ async function boot() {
     getReplaySnapshot: () => replayCtrl.getSnapshot(),
     getWeatherTheme: () => document.body.dataset.weather,
     getSelectedViewKey: () => selectedViewKey,
+    getActiveView: () => activeDashboardView,
+    switchView: (viewId) => switchDashboardView(viewId),
     runReplaySequence: (key) => {
       const ids = REPLAY_SEQUENCES[key];
       if (!ids) throw new Error(`Unknown sequence: ${key}`);

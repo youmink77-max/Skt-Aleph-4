@@ -483,7 +483,78 @@ async function main() {
       preservedRows: window.__T04_APP__.getLiveSnapshot().preserved.daily_readings.length
     }));
 
-    // 6. 1920x1080 뷰포트 점검 (상단 스크롤 복귀 상태에서 촬영)
+    // 6. 2번 과제 연계 탭 전환 및 읽기 전용 세이브·손상 복구·격리 검증 (1366x768)
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const t02BridgeCheck = await (async () => {
+      const initialView = await page.evaluate(() => window.__T04_APP__.getActiveView());
+      await page.click('#tab-view-t02');
+      await page.waitForTimeout(80);
+
+      const emptyState = await page.evaluate(() => ({
+        activeView: window.__T04_APP__.getActiveView(),
+        t04Hidden: document.getElementById('view-t04-main')?.hidden,
+        t02Hidden: document.getElementById('view-t02-bridge')?.hidden,
+        overflow: document.documentElement.scrollWidth > window.innerWidth,
+        saveStatus: document.querySelector('[data-testid="t02-save-status"]')?.textContent?.trim(),
+        heroRows: document.querySelectorAll('[data-testid="t02-heroes-table"] tbody tr').length,
+        achCards: document.querySelectorAll('[data-testid="t02-achievements-grid"] .t02-ach-card').length,
+        relicChips: document.querySelectorAll('[data-testid="t02-relics-list"] .meta-chip').length
+      }));
+      const t02A11y = await measureContrastAndA11y(page);
+      await page.screenshot({ path: path.join(OUT_DIR, 't02-bridge-1366x768.png') });
+
+      // 브라우저 동일 도메인 세이브 연동 & 손상 복구(읽기 전용) 검증
+      await page.evaluate(() => {
+        localStorage.setItem(
+          'pixelChronicle_soloArena_v1',
+          JSON.stringify({
+            schemaVersion: 3,
+            bestScore: 10185,
+            totalRuns: 4,
+            totalClears: 2,
+            lastOutcome: '성공 (VICTORY)',
+            selectedHeroId: 'otter',
+            clearedHeroes: ['otter', 'cat'],
+            achievements: ['bossPhase2Clear'],
+            runHistory: [
+              { outcome: '성공', heroName: '조개기사 수달', score: 10185, stageReached: 5, turns: 31, elapsedSec: 18 }
+            ]
+          })
+        );
+      });
+      await page.click('#btn-t02-refresh');
+      const syncedState = await page.evaluate(() => ({
+        saveStatus: document.querySelector('[data-testid="t02-save-status"]')?.textContent?.trim(),
+        bestScore: document.querySelector('[data-testid="t02-best-score"]')?.textContent?.trim(),
+        clearedCount: document.querySelector('[data-testid="t02-cleared-count"]')?.textContent?.trim()
+      }));
+
+      await page.evaluate(() => {
+        localStorage.setItem('pixelChronicle_soloArena_v1', '{{{corrupted-json');
+      });
+      await page.click('#btn-t02-refresh');
+      const corruptedState = await page.evaluate(() => ({
+        saveStatus: document.querySelector('[data-testid="t02-save-status"]')?.textContent?.trim(),
+        bestScore: document.querySelector('[data-testid="t02-best-score"]')?.textContent?.trim()
+      }));
+
+      await page.evaluate(() => localStorage.removeItem('pixelChronicle_soloArena_v1'));
+      await page.click('#btn-t02-refresh');
+
+      // 다시 T04 메인 탭으로 복귀 후 T04 상태 무손상 확인
+      await page.click('#tab-view-t04');
+      await page.waitForTimeout(80);
+      const afterReturnToT04 = await page.evaluate(() => ({
+        activeView: window.__T04_APP__.getActiveView(),
+        preservedRows: window.__T04_APP__.getLiveSnapshot().preserved.daily_readings.length,
+        weatherTheme: window.__T04_APP__.getWeatherTheme()
+      }));
+
+      return { initialView, emptyState, t02A11y, syncedState, corruptedState, afterReturnToT04 };
+    })();
+
+    // 7. 1920x1080 뷰포트 점검 (상단 스크롤 복귀 상태에서 촬영)
     await page.setViewportSize({ width: 1920, height: 1080 });
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.waitForTimeout(150);
@@ -547,6 +618,22 @@ async function main() {
     assert.equal(recoveryC19.delta, 15);
     assert.equal(isolationCheck.replayRows, 0);
     assert.ok(isolationCheck.preservedRows >= 1);
+    assert.equal(t02BridgeCheck.initialView, 't04-main');
+    assert.equal(t02BridgeCheck.emptyState.activeView, 't02-bridge');
+    assert.equal(t02BridgeCheck.emptyState.t04Hidden, true);
+    assert.equal(t02BridgeCheck.emptyState.t02Hidden, false);
+    assert.equal(t02BridgeCheck.emptyState.overflow, false);
+    assert.equal(t02BridgeCheck.emptyState.saveStatus, '기록 없음 (초기 상태)');
+    assert.equal(t02BridgeCheck.emptyState.heroRows, 5);
+    assert.equal(t02BridgeCheck.emptyState.achCards, 6);
+    assert.equal(t02BridgeCheck.emptyState.relicChips, 12);
+    assert.equal(t02BridgeCheck.t02A11y.skippedHeadings, 0);
+    assert.ok(t02BridgeCheck.t02A11y.minRatio >= 4.5, `T02 뷰 명도 대비 4.5:1 이상 필수 (${t02BridgeCheck.t02A11y.minRatio})`);
+    assert.equal(t02BridgeCheck.syncedState.bestScore, '10185점');
+    assert.equal(t02BridgeCheck.syncedState.clearedCount, '2 / 5종');
+    assert.ok(t02BridgeCheck.corruptedState.saveStatus.includes('손상 감지'));
+    assert.equal(t02BridgeCheck.afterReturnToT04.activeView, 't04-main');
+    assert.equal(t02BridgeCheck.afterReturnToT04.preservedRows, 2);
     assert.equal(consoleErrors.length, 0, `콘솔 오류 0건 필수: ${consoleErrors.join('; ')}`);
     assert.equal(pageErrors.length, 0, `페이지 예외 0건 필수: ${pageErrors.join('; ')}`);
     assert.equal(failedRequests.length, 0, `네트워크 오류 0건 필수: ${failedRequests.join('; ')}`);
@@ -575,6 +662,7 @@ async function main() {
       })),
       recoveryC19,
       isolationCheck,
+      t02BridgeCheck,
       consoleErrors,
       pageErrors,
       failedRequests

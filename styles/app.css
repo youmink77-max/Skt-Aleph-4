@@ -1022,11 +1022,181 @@ button,
 }
 
 @media (max-width: 1100px) {
-  .two-col-grid {
+  .two-col-grid,
+  .t02-two-col {
     grid-template-columns: 1fr;
   }
 
   .triplet-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* 화면 전환 바 & 2번 과제 게임 데이터 연계 뷰 */
+.view-switcher {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px 12px;
+}
+
+.view-tab-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.view-tab-btn {
+  padding: 6px 12px;
+  background: var(--bg-surface);
+  color: var(--ink-primary);
+  border: 2px solid var(--border-pixel);
+  box-shadow: var(--shadow-btn);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.view-tab-btn:hover {
+  background: var(--bg-tint);
+}
+
+.view-tab-btn.is-active {
+  background: var(--ink-brand-dark);
+  color: #ffffff;
+}
+
+.view-isolation-note {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-secondary);
+}
+
+.view-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.view-panel[hidden] {
+  display: none;
+}
+
+.t02-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.t02-kpi-box {
+  padding: 8px 10px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+}
+
+.t02-kpi-val {
+  display: block;
+  margin-top: 2px;
+  font-size: 17px;
+  font-weight: 900;
+  color: var(--ink-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.t02-probe-bar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 10px;
+  border: 1px solid var(--border-hairline);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.t02-probe-bar.is-neutral {
+  background: var(--bg-subtle);
+  color: var(--ink-secondary);
+}
+
+.t02-probe-bar.is-fresh {
+  background: var(--bg-success-soft);
+  color: var(--ink-success);
+  border-color: var(--border-pixel);
+}
+
+.t02-probe-bar.is-stale {
+  background: var(--bg-danger-soft);
+  color: var(--ink-danger);
+  border-color: var(--border-pixel);
+}
+
+.t02-two-col {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(360px, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+
+.hero-sub-meta {
+  font-size: 11.5px;
+  color: var(--ink-secondary);
+  font-weight: 500;
+}
+
+.t02-spec-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  font-size: 12.5px;
+}
+
+.t02-tile-list {
+  margin: 2px 0 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.t02-badge-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.t02-ach-card {
+  padding: 7px 9px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+}
+
+.t02-ach-card.is-unlocked {
+  background: var(--bg-success-soft);
+  border-color: var(--ink-success);
+}
+
+.t02-ach-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 3px;
+  font-size: 12.5px;
+}
+
+.t02-relic-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+@media (max-width: 720px) {
+  .t02-kpi-grid,
+  .t02-badge-grid {
     grid-template-columns: 1fr;
   }
 }

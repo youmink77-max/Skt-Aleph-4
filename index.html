@@ -66,22 +66,54 @@
       </header>
 
       <main id="main-content" class="dashboard-main">
-        <div class="two-col-grid">
-          <section id="live-board-root" class="col-stack" aria-label="실시간 공개 데이터 보드"></section>
-          <aside id="replay-panel-root" class="col-stack" aria-label="합성 장애 재현 및 복구 콘솔"></aside>
+        <div class="view-switcher pixel-surface" role="tablist" aria-label="대시보드 화면 전환">
+          <div class="view-tab-group">
+            <button
+              type="button"
+              role="tab"
+              id="tab-view-t04"
+              aria-selected="true"
+              aria-controls="view-t04-main"
+              class="view-tab-btn is-active"
+              data-view="t04-main"
+            >
+              ① T04 서울 도트 기상판 (메인)
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="tab-view-t02"
+              aria-selected="false"
+              aria-controls="view-t02-bridge"
+              class="view-tab-btn"
+              data-view="t02-bridge"
+            >
+              ② 2번 과제 게임 데이터 연계
+            </button>
+          </div>
+          <span class="view-isolation-note">T04 정본 기준(35항목)과 완전 격리된 부가 연계 뷰</span>
         </div>
 
-        <section
-          id="triplet-comparison-root"
-          class="pixel-surface board-card"
-          aria-label="원자료와 저장값, 화면 표시값 대조"
-        ></section>
+        <div id="view-t04-main" role="tabpanel" aria-labelledby="tab-view-t04" class="view-panel">
+          <div class="two-col-grid">
+            <section id="live-board-root" class="col-stack" aria-label="실시간 공개 데이터 보드"></section>
+            <aside id="replay-panel-root" class="col-stack" aria-label="합성 장애 재현 및 복구 콘솔"></aside>
+          </div>
 
-        <section
-          id="asset-hash-section"
-          class="pixel-surface board-card"
-          aria-label="고정 자산 SHA-256 무결성 검증"
-        ></section>
+          <section
+            id="triplet-comparison-root"
+            class="pixel-surface board-card"
+            aria-label="원자료와 저장값, 화면 표시값 대조"
+          ></section>
+
+          <section
+            id="asset-hash-section"
+            class="pixel-surface board-card"
+            aria-label="고정 자산 SHA-256 무결성 검증"
+          ></section>
+        </div>
+
+        <div id="view-t02-bridge" role="tabpanel" aria-labelledby="tab-view-t02" class="view-panel" hidden></div>
       </main>
 
       <footer class="site-footer">

@@ -16,6 +16,13 @@ import {
 } from '../src/core/engine.js';
 import { normalizeOpenMeteoTime, parseOpenMeteoResponse } from '../src/core/liveAdapter.js';
 import { createReplayController } from '../src/core/replayAdapter.js';
+import {
+  readT02LocalSave,
+  T02_ACHIEVEMENTS,
+  T02_HEROES,
+  T02_RELICS,
+  T02_STORAGE_KEY
+} from '../src/core/t02Bridge.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ASSETS_DIR = path.join(ROOT, 'assets', 't04-public-v1');
@@ -198,4 +205,44 @@ test('Open-Meteo 파서가 분 단위 시각을 RFC 3339(+09:00)로 정규화하
       '2026-12-06T10:26:00.000Z'
     )
   );
+});
+
+test('T02 연계 브리지는 빈 저장소·유효 세이브·손상 JSON을 읽기 전용으로 안전 처리하고 T02 카탈로그 규격을 유지한다', () => {
+  assert.equal(T02_HEROES.length, 5);
+  assert.equal(T02_ACHIEVEMENTS.length, 6);
+  assert.equal(T02_RELICS.length, 12);
+
+  const emptyRes = readT02LocalSave({ getItem: () => null });
+  assert.equal(emptyRes.status, 'empty');
+  assert.equal(emptyRes.data.bestScore, 0);
+
+  let writeAttempted = false;
+  const validSave = {
+    schemaVersion: 3,
+    bestScore: 10185,
+    totalRuns: 5,
+    totalClears: 3,
+    lastOutcome: '성공 (VICTORY)',
+    selectedHeroId: 'otter',
+    clearedHeroes: ['otter', 'cat', 'invalidHero'],
+    achievements: ['bossPhase2Clear'],
+    runHistory: [
+      { outcome: '성공', heroName: '조개기사 수달', score: 10185, stageReached: 5, turns: 31, elapsedSec: 18 }
+    ]
+  };
+  const loadedRes = readT02LocalSave({
+    getItem: (k) => (k === T02_STORAGE_KEY ? JSON.stringify(validSave) : null),
+    setItem: () => {
+      writeAttempted = true;
+    }
+  });
+  assert.equal(writeAttempted, false);
+  assert.equal(loadedRes.status, 'loaded');
+  assert.equal(loadedRes.data.bestScore, 10185);
+  assert.deepEqual(loadedRes.data.clearedHeroes, ['otter', 'cat']);
+  assert.equal(loadedRes.data.runHistory.length, 1);
+
+  const corruptRes = readT02LocalSave({ getItem: () => '{{{broken-json' });
+  assert.equal(corruptRes.status, 'corrupted');
+  assert.equal(corruptRes.data.bestScore, 0);
 });
