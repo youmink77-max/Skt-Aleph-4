@@ -89,7 +89,20 @@ body {
   top: 10px;
 }
 
+.weather-bg-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 0;
+  pointer-events: none;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
 .page-shell {
+  position: relative;
+  z-index: 1;
   width: 100%;
   max-width: 1280px;
   margin: 0 auto;
@@ -100,9 +113,35 @@ body {
 }
 
 .pixel-surface {
-  background: var(--bg-surface);
+  background: rgba(255, 255, 255, 0.96);
   border: 2px solid var(--border-pixel);
   box-shadow: var(--shadow-surface);
+}
+
+/* 날씨별 미세 카드 톤 (WCAG 고대비 유지) */
+body[data-weather="clear"] .hero-metrics {
+  background: #fefce8;
+}
+
+body[data-weather="partly"] .hero-metrics {
+  background: #f0f9ff;
+}
+
+body[data-weather="cloudy"] .hero-metrics,
+body[data-weather="fog"] .hero-metrics {
+  background: #f1f5f9;
+}
+
+body[data-weather="rain"] .hero-metrics {
+  background: #eff6ff;
+}
+
+body[data-weather="snow"] .hero-metrics {
+  background: #f0f9ff;
+}
+
+body[data-weather="storm"] .hero-metrics {
+  background: #eef2ff;
 }
 
 /* 상단 헤더 */
@@ -886,10 +925,100 @@ button,
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px;
-  padding: 4px 2px;
+  padding: 7px 12px;
+  background: rgba(255, 255, 255, 0.95);
+  border: 2px solid var(--border-pixel);
+  box-shadow: var(--shadow-btn);
   font-size: 12px;
   font-weight: 600;
   color: var(--ink-secondary);
+}
+
+/* 날짜 선택 버튼 & 도트 날씨 배경 테마 제어 바 */
+.day-select-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 4px 7px;
+  background: var(--bg-surface);
+  color: var(--ink-primary);
+  border: 1.5px solid var(--border-hairline);
+  font-size: 12px;
+  text-align: left;
+}
+
+.day-select-btn:hover {
+  background: var(--bg-tint);
+  border-color: var(--ink-brand);
+}
+
+.day-select-btn.is-selected {
+  background: var(--bg-tint);
+  border: 2px solid var(--ink-brand);
+  box-shadow: 2px 2px 0 var(--ink-brand-dark);
+}
+
+.is-selected-row td {
+  background: #f8fbff;
+}
+
+.weather-tag-mini {
+  margin-left: auto;
+  padding: 1px 5px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  color: var(--ink-secondary);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.day-select-btn.is-selected .weather-tag-mini {
+  background: #ffffff;
+  border-color: var(--ink-brand);
+  color: var(--ink-brand-dark);
+}
+
+.weather-preview-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 9px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+}
+
+.weather-preview-status {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.weather-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.btn-weather-chip {
+  padding: 3px 8px;
+  background: var(--bg-surface);
+  color: var(--ink-primary);
+  border: 1.5px solid var(--border-pixel);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.btn-weather-chip:hover {
+  background: var(--bg-tint);
+}
+
+.btn-weather-chip.is-active {
+  background: var(--accent-yellow);
+  color: var(--ink-primary);
+  font-weight: 800;
 }
 
 @media (max-width: 1100px) {

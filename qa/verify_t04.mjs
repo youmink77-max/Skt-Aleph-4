@@ -248,6 +248,50 @@ async function main() {
     await page.goto('http://127.0.0.1:4184/');
     await page.waitForFunction(() => document.documentElement.dataset.ready === '1');
 
+    await page.goto('http://127.0.0.1:4184/');
+    await page.waitForFunction(() => document.documentElement.dataset.ready === '1');
+
+    // 날짜 클릭에 따른 도트 날씨 배경 전환 검증 (Day 2 rain -> Day 1 cloudy -> clear 미리보기 -> Day 2 rain 복원)
+    const weatherSwitchCheck = await (async () => {
+      await page.evaluate(() => window.scrollTo(0, 0));
+      const initial = await page.evaluate(() => {
+        const canvas = document.getElementById('weather-bg-canvas');
+        return {
+          theme: document.body.dataset.weather,
+          canvasWidth: canvas?.width || 0,
+          canvasHeight: canvas?.height || 0,
+          liveVal: document.querySelector('[data-testid="live-value"]')?.textContent
+        };
+      });
+
+      await page.click('[data-select-day="0"]');
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.waitForTimeout(80);
+      const afterDay1 = await page.evaluate(() => ({
+        theme: document.body.dataset.weather,
+        liveVal: document.querySelector('[data-testid="live-value"]')?.textContent
+      }));
+      await page.screenshot({ path: path.join(OUT_DIR, 'weather-cloudy-day1-1366x768.png') });
+
+      await page.click('[data-weather-preview="clear"]');
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.waitForTimeout(80);
+      const afterClearPreview = await page.evaluate(() => ({
+        theme: document.body.dataset.weather
+      }));
+      await page.screenshot({ path: path.join(OUT_DIR, 'weather-clear-1366x768.png') });
+
+      await page.click('[data-select-day="1"]');
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.waitForTimeout(80);
+      const afterDay2Restore = await page.evaluate(() => ({
+        theme: document.body.dataset.weather,
+        liveVal: document.querySelector('[data-testid="live-value"]')?.textContent
+      }));
+
+      return { initial, afterDay1, afterClearPreview, afterDay2Restore };
+    })();
+
     // 실제 2일 기록 보존 및 전일 대비 재계산 검증 (T04-C22, C23, C24)
     const liveTwoDayCheck = await (async () => {
       const snap = await page.evaluate(() => window.__T04_APP__.getLiveSnapshot());
@@ -294,6 +338,9 @@ async function main() {
         tabResults
       };
     })();
+
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(60);
 
     const layout1366 = await page.evaluate(() => {
       const pubEl = document.querySelector('[data-testid="public-io-url"]');
@@ -436,8 +483,9 @@ async function main() {
       preservedRows: window.__T04_APP__.getLiveSnapshot().preserved.daily_readings.length
     }));
 
-    // 6. 1920x1080 뷰포트 점검
+    // 6. 1920x1080 뷰포트 점검 (상단 스크롤 복귀 상태에서 촬영)
     await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.evaluate(() => window.scrollTo(0, 0));
     await page.waitForTimeout(150);
     const layout1920 = await page.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth,
@@ -464,6 +512,13 @@ async function main() {
     assert.equal(layout1366.publicIoUrlVisible, true, '공개 .io URL 화면 노출 필수');
     assert.equal(layout1366.publicIoUrlText, 'https://youmink77-max.github.io/Skt-Aleph-4/');
     assert.equal(layout1366.publicIoUrlHref, 'https://youmink77-max.github.io/Skt-Aleph-4/');
+    assert.equal(weatherSwitchCheck.initial.theme, 'rain', 'Day 2(WMO 51) 초기 배경은 도트 비(rain)여야 함');
+    assert.ok(weatherSwitchCheck.initial.canvasWidth > 0 && weatherSwitchCheck.initial.canvasHeight > 0);
+    assert.equal(weatherSwitchCheck.afterDay1.theme, 'cloudy', 'Day 1(WMO 3) 클릭 시 흐림(cloudy) 배경 전환 필수');
+    assert.equal(weatherSwitchCheck.afterDay1.liveVal, '10.5');
+    assert.equal(weatherSwitchCheck.afterClearPreview.theme, 'clear', '맑음(clear) 도트 배경 미리보기 전환 필수');
+    assert.equal(weatherSwitchCheck.afterDay2Restore.theme, 'rain', 'Day 2 클릭 시 다시 비(rain) 배경으로 복원 필수');
+    assert.equal(weatherSwitchCheck.afterDay2Restore.liveVal, '9.6');
     assert.equal(layout1920.horizontalOverflow, false, '1920x1080 가로 오버플로 0건');
     assert.equal(a11y1366.skippedHeadings, 0, '건너뛴 헤딩 0건');
     assert.ok(a11y1366.minRatio >= 4.5, `명도 대비 4.5:1 이상 필수 (실측 ${a11y1366.minRatio})`);
@@ -502,6 +557,7 @@ async function main() {
       securityCheck,
       liveTwoDayCheck,
       layout1366,
+      weatherSwitchCheck,
       layout1920,
       a11y1366,
       firstFocusedTag,

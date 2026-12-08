@@ -20,18 +20,57 @@ export function escapeHtml(value) {
     .replaceAll("'", '&#39;');
 }
 
+const WEATHER_THEME_NAMES = Object.freeze({
+  clear: '맑음',
+  partly: '구름 조금',
+  cloudy: '흐림',
+  fog: '안개',
+  rain: '비',
+  snow: '눈',
+  storm: '뇌우'
+});
+
 /**
  * 좌측 상단 현재 관측 히어로 카드 + 2일 보존 기록 카드를 렌더링합니다.
  * @param {HTMLElement} container
  * @param {ReturnType<ReturnType<typeof import('../core/storage.js').createLiveSessionStore>['getSnapshot']>} snapshot
- * @param {{ isFetching: boolean }} uiState
+ * @param {{
+ *   isFetching?: boolean,
+ *   selectedViewKey?: string,
+ *   activeWeatherKey?: string,
+ *   weatherOverrideKey?: string | null
+ * }} [uiState={}]
  */
-export function renderLiveBoard(container, snapshot, { isFetching = false } = {}) {
+export function renderLiveBoard(
+  container,
+  snapshot,
+  { isFetching = false, selectedViewKey = 'day-0', activeWeatherKey = 'cloudy', weatherOverrideKey = null } = {}
+) {
   const { state, latest_meta, source_mode, preserved } = snapshot;
-  const reading = state.current_reading;
+  const preservedRows = preserved.daily_readings || [];
+
+  // 선택한 날짜(day-0, day-1) 또는 방금 실시간 조회(live-now)에 맞춰 히어로 표시 데이터 결정
+  let reading = state.current_reading;
+  let activeMeta = latest_meta;
+  let viewBadgeLabel = source_mode === 'live' ? '실시간 조회' : '보존 스냅샷';
+  let selectedDayIndex = -1;
+
+  if (selectedViewKey && selectedViewKey.startsWith('day-')) {
+    const idx = Number(selectedViewKey.slice(4));
+    if (Number.isInteger(idx) && preservedRows[idx]) {
+      selectedDayIndex = idx;
+      reading = preservedRows[idx].reading;
+      activeMeta = preservedRows[idx].weather_meta || latest_meta;
+      viewBadgeLabel = `Day ${idx + 1} · ${preservedRows[idx].record_date}`;
+    }
+  } else if (source_mode === 'live' && preservedRows.length > 0 && reading) {
+    const matchingIdx = preservedRows.findIndex((r) => r.record_date === reading.record_date);
+    selectedDayIndex = matchingIdx;
+  }
+
   const status = state.status || { freshness: 'stale', error_code: 'offline' };
-  const isFresh = status.freshness === 'fresh';
-  const weatherCode = latest_meta?.weather_code ?? null;
+  const isFresh = selectedDayIndex >= 0 ? true : status.freshness === 'fresh';
+  const weatherCode = activeMeta?.weather_code ?? null;
   const weatherInfo = classifyWeatherCode(weatherCode);
 
   const valueText = reading ? `${reading.normalized_value}` : '--';
@@ -45,48 +84,81 @@ export function renderLiveBoard(container, snapshot, { isFetching = false } = {}
   const timezoneText = reading ? `${reading.record_timezone} (KST, UTC+9)` : 'Asia/Seoul (KST, UTC+9)';
 
   const statusBadge = isFresh
-    ? `<span class="status-pill is-fresh">${renderStatusIconSvg('fresh')}<span>FRESH · 정상 (${escapeHtml(source_mode === 'live' ? '실시간 조회' : '보존 스냅샷')})</span></span>`
+    ? `<span class="status-pill is-fresh">${renderStatusIconSvg('fresh')}<span>FRESH · 정상 (${escapeHtml(viewBadgeLabel)})</span></span>`
     : `<span class="status-pill is-stale">${renderStatusIconSvg(status.error_code)}<span>STALE · 오래된 값 (${escapeHtml(status.error_code)})</span></span>`;
 
-  const errorBanner = !isFresh
-    ? (() => {
-        const guide = getErrorGuidance(status.error_code, state.last_run?.retry_after_seconds);
-        return `
-          <div class="alert-box is-stale" role="alert">
-            <strong>${escapeHtml(guide.titleKo)}</strong> — ${escapeHtml(guide.causeKo)}
-            <div class="alert-action">다음 조치: ${escapeHtml(guide.actionKo)}</div>
-          </div>
-        `;
-      })()
-    : '';
+  const errorBanner =
+    selectedDayIndex < 0 && !isFresh
+      ? (() => {
+          const guide = getErrorGuidance(status.error_code, state.last_run?.retry_after_seconds);
+          return `
+            <div class="alert-box is-stale" role="alert">
+              <strong>${escapeHtml(guide.titleKo)}</strong> — ${escapeHtml(guide.causeKo)}
+              <div class="alert-action">다음 조치: ${escapeHtml(guide.actionKo)}</div>
+            </div>
+          `;
+        })()
+      : '';
 
-  const preservedRows = preserved.daily_readings || [];
   const cmp = preserved.comparison;
   const preservedCountLabel =
     preservedRows.length >= 2
-      ? '보존 기록 2 / 2건 완료 (서로 다른 KST 날짜)'
+      ? '보존 기록 2 / 2건 완료 (날짜 클릭 시 배경 전환)'
       : `보존 기록 ${preservedRows.length} / 2건 (2일차 대기 중)`;
 
   const rowHtml =
     preservedRows.length === 0
       ? `<tr><td colspan="4" class="empty-cell">아직 저장된 일별 기록이 없습니다.</td></tr>`
       : preservedRows
-          .map(
-            (row, idx) => `
-          <tr>
-            <td class="nowrap-cell"><strong>Day ${idx + 1}</strong> · ${escapeHtml(row.record_date)}</td>
+          .map((row, idx) => {
+            const isSelected = idx === selectedDayIndex;
+            const rowWeather = classifyWeatherCode(row.weather_meta?.weather_code);
+            return `
+          <tr class="${isSelected ? 'is-selected-row' : ''}">
+            <td class="nowrap-cell">
+              <button
+                type="button"
+                class="day-select-btn ${isSelected ? 'is-selected' : ''}"
+                data-select-day="${idx}"
+                aria-pressed="${isSelected}"
+                title="클릭하여 ${escapeHtml(row.record_date)} 기록 및 ${escapeHtml(rowWeather.label)} 배경 보기"
+              >
+                <strong>Day ${idx + 1}</strong> · ${escapeHtml(row.record_date)}
+                <span class="weather-tag-mini">${escapeHtml(WEATHER_THEME_NAMES[rowWeather.key] || rowWeather.label)}</span>
+              </button>
+            </td>
             <td class="num-cell"><strong>${escapeHtml(row.normalized_value)} ${escapeHtml(row.unit)}</strong></td>
             <td>${escapeHtml(formatKstDisplay(row.reading?.source_time ?? null))}</td>
             <td class="nowrap-cell"><a href="${escapeHtml(row.reading?.source_url || '#')}" target="_blank" rel="noopener noreferrer" class="inline-link">Open-Meteo ↗</a></td>
           </tr>
-        `
-          )
+        `;
+          })
           .join('');
 
   const recalcText =
     cmp && cmp.state === 'comparable'
       ? `재계산: ${cmp.current_value} - ${cmp.previous_value} = ${formatDeltaText(cmp)} (${cmp.direction === 'increase' ? '▲ 상승' : cmp.direction === 'decrease' ? '▼ 하락' : '─ 동일'})`
       : '전일 대비: 서로 다른 KST 날짜 2건이 모이면 자동 재계산됩니다.';
+
+  const activeThemeName = WEATHER_THEME_NAMES[activeWeatherKey] || activeWeatherKey;
+  const backdropStatusText = weatherOverrideKey
+    ? `배경 미리보기: ${activeThemeName}`
+    : `배경 연동: ${activeThemeName} (${reading ? reading.record_date : '기본'})`;
+
+  const previewButtons = [
+    ['auto', '기록 연동'],
+    ['clear', '맑음'],
+    ['partly', '구름'],
+    ['cloudy', '흐림'],
+    ['rain', '비'],
+    ['snow', '눈'],
+    ['storm', '뇌우']
+  ]
+    .map(([key, label]) => {
+      const isCurrent = key === 'auto' ? !weatherOverrideKey : weatherOverrideKey === key;
+      return `<button type="button" class="btn-weather-chip ${isCurrent ? 'is-active' : ''}" data-weather-preview="${key}" aria-pressed="${isCurrent}">${label}</button>`;
+    })
+    .join('');
 
   container.innerHTML = `
     <article class="pixel-surface board-card">
@@ -114,8 +186,8 @@ export function renderLiveBoard(container, snapshot, { isFetching = false } = {}
           </div>
           <div class="aux-chips">
             <span class="meta-chip">서울시청 (37.57°N, 126.98°E)</span>
-            ${latest_meta?.relative_humidity_2m != null ? `<span class="meta-chip">습도 ${escapeHtml(latest_meta.relative_humidity_2m)}%</span>` : ''}
-            ${latest_meta?.wind_speed_10m != null ? `<span class="meta-chip">풍속 ${escapeHtml(latest_meta.wind_speed_10m)} km/h</span>` : ''}
+            ${activeMeta?.relative_humidity_2m != null ? `<span class="meta-chip">습도 ${escapeHtml(activeMeta.relative_humidity_2m)}%</span>` : ''}
+            ${activeMeta?.wind_speed_10m != null ? `<span class="meta-chip">풍속 ${escapeHtml(activeMeta.wind_speed_10m)} km/h</span>` : ''}
           </div>
         </div>
 
@@ -172,7 +244,7 @@ export function renderLiveBoard(container, snapshot, { isFetching = false } = {}
           <table class="pixel-table">
             <thead>
               <tr>
-                <th>KST 날짜</th>
+                <th>KST 날짜 (클릭 시 날씨 전환)</th>
                 <th>값 · 단위</th>
                 <th>출처 시각</th>
                 <th>원천 URL</th>
@@ -184,8 +256,13 @@ export function renderLiveBoard(container, snapshot, { isFetching = false } = {}
         </div>
 
         <div class="chart-box">
-          ${renderComparisonChartSvg(preservedRows)}
+          ${renderComparisonChartSvg(preservedRows, selectedDayIndex)}
         </div>
+      </div>
+
+      <div class="weather-preview-bar" aria-label="도트 날씨 배경 테마 제어">
+        <span class="weather-preview-status" data-testid="weather-backdrop-status">${escapeHtml(backdropStatusText)}</span>
+        <div class="weather-chip-row">${previewButtons}</div>
       </div>
     </article>
   `;

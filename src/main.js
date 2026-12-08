@@ -16,8 +16,9 @@ import {
   saveUiPreferences
 } from './core/storage.js';
 import { renderLiveBoard, renderTripletComparison } from './ui/liveBoard.js';
-import { renderOtterMascotSvg } from './ui/pixelArt.js';
+import { classifyWeatherCode, renderOtterMascotSvg } from './ui/pixelArt.js';
 import { renderAssetHashPanel, renderReplayPanel } from './ui/replayPanel.js';
+import { createWeatherBackdrop } from './ui/weatherBackdrop.js';
 
 async function boot() {
   const liveContainer = document.getElementById('live-board-root');
@@ -29,11 +30,13 @@ async function boot() {
   const mascotBubble = document.getElementById('header-mascot-bubble');
   const liveRegion = document.getElementById('a11y-live-region');
   const motionBtn = document.getElementById('btn-toggle-motion');
+  const backdrop = createWeatherBackdrop(document.getElementById('weather-bg-canvas'));
 
   // 접근성 모션 설정 적용
   let prefs = loadUiPreferences();
   const applyMotionPref = (reduceMotion) => {
     document.body.classList.toggle('reduce-motion', reduceMotion);
+    backdrop.setReduceMotion(reduceMotion);
     if (motionBtn) {
       motionBtn.setAttribute('aria-pressed', String(reduceMotion));
       motionBtn.textContent = reduceMotion ? '모션 줄이기: 켜짐' : '모션 줄이기: 꺼짐';
@@ -64,6 +67,8 @@ async function boot() {
   let activeTripletTab = 'day-0';
   const rows = preservedStore.daily_readings || [];
   if (rows.length >= 2) activeTripletTab = 'day-1';
+  let selectedViewKey = rows.length > 0 ? activeTripletTab : 'live-now';
+  let weatherOverrideKey = null;
 
   let mascotMsgIdx = 0;
   let hashPanelState = {
@@ -98,11 +103,32 @@ async function boot() {
     return msgs[mascotMsgIdx % msgs.length];
   };
 
+  const resolveActiveWeatherKey = (liveSnap) => {
+    if (weatherOverrideKey) return weatherOverrideKey;
+    const preservedRows = liveSnap.preserved.daily_readings || [];
+    if (selectedViewKey && selectedViewKey.startsWith('day-')) {
+      const idx = Number(selectedViewKey.slice(4));
+      if (Number.isInteger(idx) && preservedRows[idx]) {
+        return classifyWeatherCode(preservedRows[idx].weather_meta?.weather_code).key;
+      }
+    }
+    return classifyWeatherCode(liveSnap.latest_meta?.weather_code).key;
+  };
+
   const renderAll = () => {
     const liveSnap = liveStore.getSnapshot();
     const replaySnap = replayCtrl.getSnapshot();
+    const activeWeatherKey = resolveActiveWeatherKey(liveSnap);
 
-    renderLiveBoard(liveContainer, liveSnap, { isFetching });
+    document.body.dataset.weather = activeWeatherKey;
+    backdrop.setWeather(activeWeatherKey);
+
+    renderLiveBoard(liveContainer, liveSnap, {
+      isFetching,
+      selectedViewKey,
+      activeWeatherKey,
+      weatherOverrideKey
+    });
     renderReplayPanel(replayContainer, replaySnap, assetMeta);
     renderTripletComparison(tripletContainer, liveSnap, activeTripletTab);
     if (assetHashContainer) {
@@ -150,8 +176,36 @@ async function boot() {
     }
   });
 
-  // 이벤트 위임 (Live 보드)
+  // 이벤트 위임 (Live 보드: 조회, 날짜 선택, 날씨 배경 미리보기)
   liveContainer?.addEventListener('click', async (event) => {
+    const dayBtn = event.target.closest('[data-select-day]');
+    if (dayBtn) {
+      const idx = Number(dayBtn.dataset.selectDay);
+      selectedViewKey = `day-${idx}`;
+      activeTripletTab = `day-${idx}`;
+      weatherOverrideKey = null;
+      renderAll();
+      const row = liveStore.getSnapshot().preserved.daily_readings[idx];
+      if (row) {
+        const w = classifyWeatherCode(row.weather_meta?.weather_code);
+        announce(`${row.record_date} 기록(${row.normalized_value}${row.unit}, ${w.label}) 및 배경으로 전환했습니다.`);
+      }
+      return;
+    }
+
+    const previewBtn = event.target.closest('[data-weather-preview]');
+    if (previewBtn) {
+      const next = previewBtn.dataset.weatherPreview || 'auto';
+      weatherOverrideKey = next === 'auto' ? null : next;
+      renderAll();
+      announce(
+        weatherOverrideKey
+          ? `도트 배경 테마(${weatherOverrideKey})를 미리보기 중입니다.`
+          : '선택한 기록의 실제 날씨 배경으로 복원했습니다.'
+      );
+      return;
+    }
+
     const target = event.target.closest('#btn-live-fetch');
     if (!target || isFetching) return;
 
@@ -163,20 +217,30 @@ async function boot() {
     liveStore.applyLiveResult(result);
     isFetching = false;
     if (result.ok) {
+      selectedViewKey = 'live-now';
       activeTripletTab = 'live-now';
+      weatherOverrideKey = null;
       announce(`실시간 기온 ${result.reading.normalized_value} ${result.reading.unit} 조회 완료.`);
     } else {
+      selectedViewKey = 'live-now';
       announce(`실시간 조회 오류(${result.error_code}): 마지막 정상값을 유지합니다.`);
     }
     renderAll();
   });
 
-  // 이벤트 위임 (3자 대조 탭)
+  // 이벤트 위임 (3자 대조 탭 클릭 시 상단 날짜/배경도 동기화)
   tripletContainer?.addEventListener('click', (event) => {
     const tabBtn = event.target.closest('[data-triplet-tab]');
     if (!tabBtn) return;
-    activeTripletTab = tabBtn.dataset.tripletTab || 'day-0';
-    renderTripletComparison(tripletContainer, liveStore.getSnapshot(), activeTripletTab);
+    const tabId = tabBtn.dataset.tripletTab || 'day-0';
+    activeTripletTab = tabId;
+    if (tabId.startsWith('day-') || tabId === 'live-now') {
+      selectedViewKey = tabId;
+      weatherOverrideKey = null;
+      renderAll();
+    } else {
+      renderTripletComparison(tripletContainer, liveStore.getSnapshot(), activeTripletTab);
+    }
   });
 
   // 이벤트 위임 (Replay 콘솔)
@@ -227,6 +291,8 @@ async function boot() {
   window.__T04_APP__ = {
     getLiveSnapshot: () => liveStore.getSnapshot(),
     getReplaySnapshot: () => replayCtrl.getSnapshot(),
+    getWeatherTheme: () => document.body.dataset.weather,
+    getSelectedViewKey: () => selectedViewKey,
     runReplaySequence: (key) => {
       const ids = REPLAY_SEQUENCES[key];
       if (!ids) throw new Error(`Unknown sequence: ${key}`);

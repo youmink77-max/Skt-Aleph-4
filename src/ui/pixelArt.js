@@ -489,8 +489,9 @@ export function renderStatusIconSvg(code) {
 /**
  * 4. 보존된 1~2일 기록을 픽셀 계단형 막대 차트 SVG로 렌더링합니다.
  * @param {Array<{ record_date: string, normalized_value: number, unit: string }>} records
+ * @param {number} [selectedIndex=-1]
  */
-export function renderComparisonChartSvg(records) {
+export function renderComparisonChartSvg(records, selectedIndex = -1) {
   const width = 220;
   const height = 84;
 
@@ -520,16 +521,21 @@ export function renderComparisonChartSvg(records) {
     const barH = Math.max(12, rawH - (rawH % 4));
     const yTop = 60 - barH;
     const fill = idx === 0 ? '#1d4ed8' : '#facc15';
+    const isActive = idx === selectedIndex;
     const blocks = [];
     for (let by = yTop; by < 60; by += 4) {
       blocks.push(`<rect x="${xBase}" y="${by}" width="${barW}" height="3" fill="${fill}"/>`);
     }
+    const activeHalo = isActive
+      ? `<rect x="${xBase - 5}" y="${yTop - 5}" width="${barW + 10}" height="${barH + 8}" fill="none" stroke="#1d4ed8" stroke-width="2"/>`
+      : '';
     return `
-      <text x="${xBase + barW / 2}" y="${yTop - 5}" text-anchor="middle" font-size="11" font-weight="800" fill="#0f172a">${escapeAttr(rec.normalized_value)} ${escapeAttr(rec.unit)}</text>
+      <text x="${xBase + barW / 2}" y="${yTop - 7}" text-anchor="middle" font-size="11" font-weight="800" fill="#0f172a">${escapeAttr(rec.normalized_value)} ${escapeAttr(rec.unit)}</text>
+      ${activeHalo}
       <rect x="${xBase - 2}" y="${yTop - 2}" width="${barW + 4}" height="${barH + 4}" fill="#0f172a"/>
       <rect x="${xBase}" y="${yTop}" width="${barW}" height="${barH}" fill="#ffffff"/>
       ${blocks.join('')}
-      <text x="${xBase + barW / 2}" y="76" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0f172a">${escapeAttr(rec.record_date)}</text>
+      <text x="${xBase + barW / 2}" y="76" text-anchor="middle" font-size="10.5" font-weight="${isActive ? '800' : '700'}" fill="${isActive ? '#1d4ed8' : '#0f172a'}">${escapeAttr(rec.record_date)}</text>
     `;
   });
 
