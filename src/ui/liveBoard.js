@@ -326,7 +326,7 @@ export function renderTripletComparison(container, snapshot, activeTab = 'latest
     <div class="section-head">
       <div class="section-title-wrap">
         <span class="pixel-marker" aria-hidden="true"></span>
-        <h2>원자료 ↔ 정규화 저장값 ↔ 화면 표시값 3자 대조 (T04-C10 · C23)</h2>
+        <h2>원자료 ↔ 정규화 저장값 ↔ 화면 표시값 3자 대조</h2>
       </div>
       <div class="triplet-tabs">${tabButtons}</div>
     </div>

@@ -116,7 +116,7 @@ export function renderReplayPanel(container, snapshot, assetMeta) {
           <div class="btn-row">
             <button type="button" class="btn-seq" data-seq="success">정상 D1→D2</button>
             <button type="button" class="btn-seq" data-seq="failure_baseline">실패 기준선 (D1-A→D1-B)</button>
-            <button type="button" class="btn-seq" data-seq="recovery_c19">C19 복구 흐름</button>
+            <button type="button" class="btn-seq" data-seq="recovery_c19">실패 → 복구 흐름</button>
           </div>
         </div>
 
@@ -223,7 +223,7 @@ export function renderAssetHashPanel(container, state) {
     <div class="section-head">
       <div class="section-title-wrap">
         <span class="pixel-marker" aria-hidden="true"></span>
-        <h2>고정 자산 SHA-256 무결성 검증 (카드 3 첫 행동)</h2>
+        <h2>고정 자산 SHA-256 무결성 검증</h2>
       </div>
       <div class="header-actions">
         ${badgeHtml}
